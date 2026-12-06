@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WorldSim — Free World Sandbox</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--blue:#4169ef;--ink:#243247;--muted:#718096;--glass:rgba(255,255,255,.97);--line:#dce3ec;--shadow:0 3px 10px #18304a30}
+*{box-sizing:border-box}html,body{height:100%;margin:0;font:14px/1.45 Inter,ui-sans-serif,system-ui,Segoe UI,Arial;color:var(--ink);overflow:hidden}
+#map{position:absolute;inset:0;background:#8fc3e3}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:9px!important}
+.top-date{position:absolute;z-index:700;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--glass);border:1px solid #d7e0ea;border-radius:30px;padding:8px 14px;box-shadow:var(--shadow);font-weight:700;white-space:nowrap}
+.top-date button,.icon-btn{border:0;background:transparent;color:#63748a;cursor:pointer;font-size:18px}
+.toolbar{position:absolute;z-index:700;left:10px;top:10px;display:grid;gap:8px}.tool{width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid #dbe3ed;box-shadow:var(--shadow);cursor:pointer;font-size:16px}
+.panel{position:absolute;z-index:650;background:var(--glass);border:1px solid #dce4ed;border-radius:17px;box-shadow:var(--shadow);overflow:hidden}
+.country{top:14px;left:25.2%;width:265px}.panel-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:750}.country-name{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.country-status{font-size:11px;color:#45a978;margin-top:3px}.panel-body{padding:10px}
+.action{width:100%;border:0;border-radius:11px;padding:10px 12px;margin:3px 0;text-align:left;background:#f5f7fb;color:#27364a;cursor:pointer;font-weight:600}.action.primary{background:var(--blue);color:white;text-align:center}.action:hover{filter:brightness(.97)}
+.story{left:15px;bottom:68px;width:min(440px,34vw);height:450px;display:flex;flex-direction:column}.story-content{padding:12px 14px;overflow:auto;flex:1}.story-content p{margin:0 0 12px}.quote{border-left:3px solid #8aa7f7;padding:8px 10px;color:#5678d8;font-style:italic;background:#f5f7ff;border-radius:0 9px 9px 0}.time-stamp{color:#b67a39;font-size:11px;margin:9px 0}.plan{border:1px solid var(--line);border-radius:10px;padding:9px;margin:8px 0;font-size:12px;color:#59677b}
+.composer{padding:10px;border-top:1px solid var(--line);background:#ffffffc9}.plan-line{display:flex;gap:7px;align-items:center;margin-bottom:8px}.plan-line input,.composer input,.chat-compose input{min-width:0;flex:1;border:1px solid #d7e0ea;border-radius:12px;padding:10px 12px;outline:none;background:white}.send{border:0;background:var(--blue);color:white;border-radius:12px;padding:10px 15px;cursor:pointer;font-weight:700}.composer-row{display:flex;gap:7px}
+.chat{right:15px;top:0;width:min(435px,25vw);height:calc(100% - 108px);display:flex;flex-direction:column}.chat-title{padding:12px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}.avatar{width:34px;height:34px;border-radius:10px;background:#17232d;color:white;display:grid;place-items:center}.chat-title strong{flex:1}.chat-feed{flex:1;overflow:auto;padding:14px;background:linear-gradient(#ffffffd9,#f7f9fce8)}.bubble{background:white;border:1px solid #e2e7ee;border-radius:15px;padding:11px 13px;max-width:88%;margin:0 0 12px;box-shadow:0 2px 7px #1d34430a}.bubble.me{margin-left:auto;background:#edf2ff;border-color:#d8e2ff}.bubble small{display:block;color:#8995a5;font-size:10px;margin-bottom:5px}.chat-compose{display:flex;gap:7px;padding:10px;border-top:1px solid var(--line)}
+.bottom-left{position:absolute;z-index:700;bottom:12px;left:12px;display:flex;gap:5px;padding:8px;background:var(--glass);border-radius:25px;box-shadow:var(--shadow)}.bottom-left button{border:0;background:transparent;padding:5px 9px;font-size:18px;color:#4169ef;cursor:pointer}
+.legend{position:absolute;z-index:500;right:465px;bottom:18px;background:#ffffffd9;padding:8px 11px;border-radius:10px;color:#64748b;font-size:11px}
+.toast{position:absolute;z-index:1000;left:50%;bottom:25px;transform:translateX(-50%);background:#1e293b;color:white;padding:10px 15px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
+
+#map{background:radial-gradient(ellipse at 50% 35%,#b4e0f3 0%,#79b9dc 45%,#4b90bf 100%)}
+.leaflet-shelf-pane,.leaflet-grat-pane{pointer-events:none}
+.clabel{will-change:auto;background:none!important;border:0!important;box-shadow:none!important;color:#1f2d3d;font-weight:700;font-size:11px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;padding:0!important;display:none;white-space:nowrap}
+.clabel:before{display:none!important}
+.zoom3 .clabel.big{display:block}.zoom5 .clabel{display:block}
+.clabel.me{color:#8a5a00;font-size:13px}
+#picker{position:absolute;z-index:900;inset:0;display:grid;place-items:center;pointer-events:none;background:rgba(20,40,70,.28)}
+#picker.hidden{display:none}#picker.mini{background:none;place-items:start center;padding-top:70px}
+.pick-card{pointer-events:auto;width:min(400px,92vw);max-height:78vh;display:flex;flex-direction:column;background:#fffffff2;border:1px solid #dce4ed;border-radius:20px;box-shadow:0 18px 60px #0a1e3a55;overflow:hidden}
+.pick-head{padding:16px 18px 10px}.pick-head h2{margin:0 0 3px;font-size:20px}.pick-head p{margin:0;color:var(--muted);font-size:12px}
+.pick-head input{width:100%;margin-top:10px;border:1px solid #d7e0ea;border-radius:12px;padding:10px 12px;outline:none;font:inherit}
+.pick-list{overflow:auto;padding:4px 10px;flex:1;min-height:120px}
+.pick-item{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:8px 10px;border-radius:10px;text-align:left;cursor:pointer;font:inherit;color:var(--ink)}
+.pick-item:hover{background:#f1f5fb}.pick-item.on{background:#e6edff;font-weight:700}
+.sw{width:14px;height:14px;border-radius:4px;border:1px solid #0002;flex:none}
+.pick-foot{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.pick-foot .send{flex:1;padding:12px}.pick-foot .send:disabled{background:#b6c3ea;cursor:default}
+.ghost{border:1px solid #d7e0ea;background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;font-weight:600;color:#4a5b72}
+.pick-empty{padding:18px;color:var(--muted);text-align:center}
+.you-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#fff3cf;color:#8a5a00;font-size:10px;font-weight:700;vertical-align:middle}
+.panel-head,.chat-title{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.panel.dragging{box-shadow:0 10px 30px #18304a55;transition:none}.panel.dragging .panel-head,.panel.dragging .chat-title{cursor:grabbing}
+@media(max-width:900px){.country{left:58px;top:58px}.story{width:calc(100% - 30px);height:34vh;bottom:12px}.chat{width:calc(100% - 30px);height:38vh;top:auto;bottom:calc(34vh + 25px);right:15px}.legend{display:none}.top-date{top:8px}.toolbar{top:58px}}
+.loader{position:absolute;z-index:800;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:12px 18px;border-radius:14px;box-shadow:var(--shadow);font-weight:600;color:#4a5b72}.loader.hidden{display:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="top-date"><button id="back" aria-label="Previous day">◀</button><span id="date">February 8th, 2027, 19:30</span><button id="forward" aria-label="Next day">▶</button></div>
+<div class="toolbar"><button class="tool" title="Search" onclick="focusSearch()">⌕</button><button class="tool" title="Map layers" onclick="toast('Map layers: political map')">▤</button><button class="tool" title="Tools" onclick="toast('Select a country to open its actions')">⚒</button><button class="tool" title="People" onclick="toast('Leader and country details are shown in the country panel')">♙</button></div>
+<section class="panel country">
+ <div class="panel-head"><div><div class="country-name" id="selectedName">Select a country</div><div class="country-status" id="countryStatus">● Independent nation</div></div><button class="icon-btn" title="Change your nation" onclick="openPicker()">⇄</button></div>
+ <div class="panel-body">
+  <button class="action primary" onclick="talkCountry()">◉ &nbsp; Talk to <span id="talkName">leader</span></button>
+  <button class="action" onclick="orderAction('Give your own order')">✎ &nbsp; Give your own order　›</button>
+  <button class="action" onclick="orderAction('Military operation')">⚔ &nbsp; Military operation　›</button>
+  <button class="action" onclick="orderAction('Defensive posture')">🛡 &nbsp; Defensive posture　›</button>
+  <button class="action" onclick="orderAction('Ask advisor')">♧ &nbsp; Ask advisor　›</button>
+ </div>
+</section>
+<section class="panel story">
+ <div class="panel-head"><span>▤ &nbsp; Story</span><button class="icon-btn" onclick="toast('Story panel')">⌃</button></div>
+ <div class="story-content" id="storyContent">
+  <p>World events are unfolding. Select a country on the map, issue an order, and watch your alternate-history scenario develop.</p>
+  <div class="quote">“Every decision changes the course of history. The world is yours to shape.”</div>
+  <div class="time-stamp">◷ February 8th, 2027, 19:30</div>
+  <div class="plan">🌐 &nbsp; Simulation ready · All countries available</div>
+ </div>
+ <div class="composer">
+  <div class="plan-line"><span>1</span><input id="planInput" placeholder="Add an action for this turn..."><button class="icon-btn" onclick="document.getElementById('planInput').value=''">×</button></div>
+  <div class="composer-row"><input id="actionInput" placeholder="Describe what should happen this turn..."><button class="send" onclick="sendOrder()">Send</button></div>
+ </div>
+</section>
+<section class="panel chat">
+ <div class="chat-title"><button class="icon-btn">‹</button><div class="avatar">TW</div><strong id="chatName">Tw Leader</strong><button class="icon-btn" onclick="toast('Leader profile')">ⓘ</button></div>
+ <div class="chat-feed" id="chatFeed"><div class="bubble"><small>January 16th, 2027, 11:00</small>Mr. President, our intelligence reports major developments around the world. What course of action should our government take?</div></div>
+ <div class="chat-compose"><input id="chatInput" placeholder="Type a message..." onkeydown="if(event.key==='Enter')sendChat()"><button class="send" onclick="sendChat()">➤</button></div>
+</section>
+<div class="bottom-left"><button title="Story">▣</button><button title="Messages">▱</button><button title="New simulation" onclick="newSimulation()">＋</button></div>
+<div class="legend">Click any country to select it · Free sandbox</div><div class="toast" id="toast"></div><div class="loader" id="loader">Loading world map…</div>
+<div id="picker" class="hidden"><div class="pick-card">
+ <div class="pick-head"><h2>Choose your nation</h2><p>Pick from the list or click a country on the map, then press Play.</p><input id="pickSearch" placeholder="Search countries..." autocomplete="off"></div>
+ <div class="pick-list" id="pickList"></div>
+ <div class="pick-foot"><button class="ghost" id="pickMin" title="Hide this panel to browse the map">Map ▾</button><button class="send" id="pickGo" disabled>Select a country</button></div>
+</div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>if(!window.L){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>')}</script>
+<script>
+const map=L.map('map',{preferCanvas:true,zoomControl:false,fadeAnimation:false,markerZoomAnimation:false,minZoom:2,maxZoom:8,worldCopyJump:false,maxBoundsViscosity:1,
+ maxBounds:[[-85,-190],[85,190]],zoomSnap:.5}).setView([24,5],2.25);
+// No tile server: country polygons draw the land, the #map background is the ocean. Nothing here needs an API key.
+const palette=['#e6c96f','#9acb8c','#c78dbb','#d68d80','#8f9bd0','#b7a0d4','#81bfc1','#d8a1a5','#b6c66e','#e4ad70'];
+let selected='',day=8,hour=19,minute=30;
+const story=document.getElementById('storyContent');
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t){let el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
+function choose(name){selected=name;if(typeof geoLayer!=='undefined'&&geoLayer)highlight(name);document.getElementById('selectedName').textContent=name;document.getElementById('talkName').textContent=name;document.getElementById('chatName').textContent=name+' Leader';const st=document.getElementById('countryStatus');if(name===player){st.innerHTML='★ Your nation';st.style.color='#b0780f'}else{st.textContent='● Independent nation';st.style.color='#45a978'}}
+function addStory(text){let p=document.createElement('p');p.textContent=text;story.prepend(p);let stamp=document.createElement('div');stamp.className='time-stamp';stamp.textContent='◷ '+document.getElementById('date').textContent;story.insertBefore(stamp,p.nextSibling)}
+function orderAction(action){document.getElementById('planInput').value=action+' in '+selected;document.getElementById('actionInput').focus()}
+function sendOrder(){let v=document.getElementById('actionInput').value.trim()||document.getElementById('planInput').value.trim();if(!v){toast('Enter an action first');return}addStory('Order issued: '+v+'. The simulation records this as your next-turn decision.');document.getElementById('actionInput').value='';document.getElementById('planInput').value='';advance(1);toast('Order added to the simulation')}
+function talkCountry(){document.getElementById('chatName').textContent=selected+' Leader';document.getElementById('chatFeed').innerHTML='<div class="bubble"><small>Now</small>You are now speaking with the leader of '+esc(selected)+'. What would you like to discuss?</div>'}
+function sendChat(){let input=document.getElementById('chatInput'),v=input.value.trim();if(!v)return;let b=document.createElement('div');b.className='bubble me';b.textContent=v;document.getElementById('chatFeed').appendChild(b);input.value='';setTimeout(()=>{let r=document.createElement('div');r.className='bubble';r.innerHTML='<small>Leader</small>'+esc('Your message has been received. Our government will consider this proposal in the context of the current situation.');document.getElementById('chatFeed').appendChild(r);document.getElementById('chatFeed').scrollTop=99999},500)}
+function advance(n){let d=new Date(2027,1,8,hour,minute);d.setDate(d.getDate()+n);hour=d.getHours();minute=d.getMinutes();day=d.getDate();let suffix=day%10===1&&day!==11?'st':day%10===2&&day!==12?'nd':day%10===3&&day!==13?'rd':'th';document.getElementById('date').textContent='February '+day+suffix+', 2027, '+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')}
+document.getElementById('back').onclick=()=>advance(-1);document.getElementById('forward').onclick=()=>advance(1);
+function focusSearch(){let q=prompt('Find a country');if(q){let found=Object.keys(countryLayers).find(n=>n.toLowerCase().includes(q.toLowerCase()));if(found){choose(found);map.fitBounds(countryLayers[found].getBounds())}else toast('Country not found')}}
+function newSimulation(){if(confirm('Start a new simulation? This clears the current story.')){story.innerHTML='<p>New world simulation started. Choose a country and create your first event.</p>';document.getElementById('chatFeed').innerHTML='';toast('New simulation started')}}
+let countryLayers={},geoLayer=null,selLayer=null,player=null,pending=null,labelLayers=[];
+const GEO_SOURCES=[
+ 'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_50m_admin_0_countries.geojson',
+ 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson',
+ 'https://cdn.jsdelivr.net/gh/johan/world.geo.json@master/countries.geo.json',
+ 'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'];
+const cname=f=>{const p=f.properties||{};return p.ADMIN||p.name||p.NAME||p.admin||'Unknown country'};
+
+/* ---- land colour: biome by latitude, tinted by a per-country colour so borders stay readable ---- */
+function hex2rgb(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+function mix(a,b,t){const A=hex2rgb(a),B=hex2rgb(b);return'#'+A.map((v,i)=>Math.round(v*(1-t)+B[i]*t).toString(16).padStart(2,'0')).join('')}
+function biome(lat){const a=Math.abs(lat);
+ if(a<10)return'#6fae5a';if(a<18)return'#a3b966';if(a<32)return'#d3c27f';if(a<48)return'#9cc17a';if(a<62)return'#6f9f78';if(a<72)return'#b9cdc2';return'#eef3f6'}
+function featCenter(f){if(f._fc)return f._fc;return f._fc=featCenter0(f)}
+function featCenter0(f){ // centre of the largest polygon (by planar area) so labels land on the main territory
+ const g=f.geometry;if(!g)return[0,0];const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+ let best=null,ba=-1;
+ for(const poly of polys){const r=poly[0];let ar=0,x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<r.length;i++){const[x,y]=r[i],[x2,y2]=r[(i+1)%r.length];ar+=x*y2-x2*y;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  ar=Math.abs(ar/2);if(ar>ba){ba=ar;best=[(y0+y1)/2,(x0+x1)/2]}}
+ return{c:best||[0,0],area:ba}}
+const baseStyle=f=>{const n=cname(f),ctr=featCenter(f).c||[0,0],tint=palette[Math.abs(hash(n))%palette.length];
+ const you=n===player;
+ return{color:you?'#d99a00':'#5f6f7e',weight:you?2.4:.7,fillColor:mix(biome(ctr[0]),tint,.28),fillOpacity:1,lineJoin:'round'}};
+function highlight(name){
+ if(selLayer)geoLayer.resetStyle(selLayer);
+ const l=countryLayers[name];if(!l)return;selLayer=l;
+ l.setStyle({color:name===player?'#d99a00':'#1f3fbf',weight:2.6,fillOpacity:.92});l.bringToFront();
+}
+
+function mkPane(name,z){const p=map.createPane(name);p.style.zIndex=z;return p}
+mkPane('grat',385);mkPane('shelf',390);
+
+/* ---- geometry simplification (Douglas-Peucker) so the map is light enough for a Chromebook ---- */
+function dp(pts,tol){
+ const n=pts.length;if(n<=4)return pts;
+ const keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const st=[[0,n-1]];const t2=tol*tol;
+ while(st.length){const[i,j]=st.pop();let md=0,mi=-1;const[x1,y1]=pts[i],[x2,y2]=pts[j],dx=x2-x1,dy=y2-y1,l2=dx*dx+dy*dy;
+  for(let k=i+1;k<j;k++){const[px,py]=pts[k];let d;
+   if(l2===0)d=(px-x1)**2+(py-y1)**2;else{let u=((px-x1)*dx+(py-y1)*dy)/l2;u=u<0?0:u>1?1:u;d=(px-x1-u*dx)**2+(py-y1-u*dy)**2}
+   if(d>md){md=d;mi=k}}
+  if(md>t2){keep[mi]=1;st.push([i,mi],[mi,j])}}
+ const out=[];for(let i=0;i<n;i++)if(keep[i])out.push([Math.round(pts[i][0]*100)/100,Math.round(pts[i][1]*100)/100]);return out}
+function ringArea(r){let a=0;for(let i=0;i<r.length;i++){const[x,y]=r[i],[x2,y2]=r[(i+1)%r.length];a+=x*y2-x2*y}return Math.abs(a/2)}
+function simplifyData(data,tol,minArea){
+ const feats=[];
+ for(const f of data.features){const g=f.geometry;if(!g)continue;
+  const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+  const outP=[];
+  for(const poly of polys){if(ringArea(poly[0])<minArea&&polys.length>1)continue;
+   const rings=poly.map(r=>dp(r,tol)).filter(r=>r.length>=4);if(rings.length)outP.push(rings)}
+  if(!outP.length&&polys.length){const r=dp(polys[0][0],tol/2);if(r.length>=4)outP.push([r])}
+  if(!outP.length)continue;
+  const p=f.properties||{};
+  feats.push({type:'Feature',properties:{ADMIN:p.ADMIN||p.name||p.NAME||p.admin||'Unknown country'},geometry:{type:'MultiPolygon',coordinates:outP}})}
+ return{type:'FeatureCollection',features:feats}}
+
+/* ---- extra detail (cheap, canvas-drawn) ---- */
+function addGraticule(){
+ const r=L.canvas({pane:'grat'}),o={renderer:r,pane:'grat',interactive:false,color:'#ffffff',weight:.8,opacity:.3,dashArray:'2 6'};
+ for(let lat=-60;lat<=60;lat+=30)L.polyline([[lat,-180],[lat,180]],o).addTo(map);
+ for(let lng=-180;lng<=180;lng+=30)L.polyline([[-85,lng],[85,lng]],o).addTo(map);
+ L.polyline([[0,-180],[0,180]],{renderer:r,pane:'grat',interactive:false,color:'#fff',weight:1.2,opacity:.5}).addTo(map);
+}
+function addShelf(data){ // one layer, two strokes: shallow-water halo + foam line
+ const r=L.canvas({pane:'shelf'});
+ [[12,'#d2f0fb',.3],[2,'#ffffff',.75]].forEach(([w,c,o])=>
+  L.geoJSON(data,{renderer:r,pane:'shelf',interactive:false,style:()=>({color:c,weight:w,opacity:o,fill:false,lineJoin:'round'})}).addTo(map));
+}
+/* labels: only create DOM for what is on screen and big enough for the current zoom */
+let labelFeats=[],liveLabels=new Map();
+function addLabels(data){
+ labelFeats=data.features.map(f=>{const n=cname(f),m=featCenter(f);return{n,c:m.c,big:m.area>40}});
+ map.on('moveend zoomend',updateLabels);updateLabels();
+}
+function updateLabels(){
+ const z=map.getZoom(),b=map.getBounds().pad(.1),want=new Set();
+ if(z>=3)for(const f of labelFeats){if((f.big||z>=5)&&f.c&&b.contains(f.c))want.add(f.n)}
+ for(const[n,t]of liveLabels)if(!want.has(n)){map.removeLayer(t);liveLabels.delete(n)}
+ for(const f of labelFeats)if(want.has(f.n)&&!liveLabels.has(f.n)){
+  const t=L.tooltip({permanent:true,direction:'center',className:'clabel'+(f.n===player?' me':''),interactive:false,opacity:1}).setContent(f.n).setLatLng(f.c);
+  t.addTo(map);liveLabels.set(f.n,t)}
+}
+function markPlayerLabel(){updateLabels();for(const[n,t]of liveLabels){const e=t.getElement&&t.getElement();if(e)e.classList.toggle('me',n===player)}}
+
+const GEO_VER='v3';
+async function getCountries(){
+ try{const c=localStorage.getItem('worldsim.geo.'+GEO_VER);if(c)return JSON.parse(c)}catch(e){}
+ for(const url of GEO_SOURCES){
+  try{
+   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),25000);
+   const r=await fetch(url,{signal:ctl.signal});clearTimeout(t);
+   if(!r.ok)throw new Error(r.status);
+   const raw=await r.json();
+   await new Promise(r=>setTimeout(r,0)); // let the page paint the loader before heavy work
+   const data=simplifyData(raw,url.includes('50m')||url.includes('geo-countries')?.06:.02,.02);
+   try{localStorage.setItem('worldsim.geo.'+GEO_VER,JSON.stringify(data))}catch(e){}
+   return data;
+  }catch(e){console.warn('Boundary source failed',url,e)}
+ }
+ return null;
+}
+async function loadCountries(){
+ const data=await getCountries();
+ document.getElementById('loader').classList.add('hidden');
+ if(!data){
+  toast('Map boundaries could not load. Check your internet connection.');
+  document.getElementById('pickList').innerHTML='<div class="pick-empty">Countries could not load.<br><br><button class="ghost" onclick="location.reload()">Retry</button></div>';
+  document.getElementById('picker').classList.remove('hidden');return}
+ addGraticule();addShelf(data);
+ geoLayer=L.geoJSON(data,{renderer:L.canvas(),style:baseStyle,onEachFeature:(f,l)=>{
+   const name=cname(f);
+   countryLayers[name]=l;
+   l.bindTooltip(name,{sticky:true});
+   l.on('click',()=>onCountryClick(name));
+ }}).addTo(map);
+ addLabels(data);
+ afterLoad();
+}
+
+/* ---- nation picker ---- */
+const picker=document.getElementById('picker'),pickList=document.getElementById('pickList'),pickGo=document.getElementById('pickGo'),pickSearch=document.getElementById('pickSearch');
+function swatch(n){return mix(biome(0),palette[Math.abs(hash(n))%palette.length],.6)}
+function renderPickList(){
+ const q=pickSearch.value.trim().toLowerCase();
+ const names=Object.keys(countryLayers).filter(n=>n.toLowerCase().includes(q)).sort((a,b)=>a.localeCompare(b));
+ pickList.innerHTML='';
+ if(!names.length){pickList.innerHTML='<div class="pick-empty">No matches</div>';return}
+ names.forEach(n=>{const b=document.createElement('button');b.className='pick-item'+(n===pending?' on':'');
+  b.innerHTML='<span class="sw" style="background:'+swatch(n)+'"></span><span>'+esc(n)+'</span>';
+  b.onclick=()=>pickPending(n,true);pickList.appendChild(b)});
+}
+function pickPending(n,fly){
+ pending=n;choose(n);
+ pickGo.disabled=false;pickGo.textContent='Play as '+n;
+ pickList.querySelectorAll('.pick-item').forEach(e=>e.classList.toggle('on',e.lastChild.textContent===n));
+ if(fly&&countryLayers[n])map.flyToBounds(countryLayers[n].getBounds(),{maxZoom:5,padding:[60,60],duration:.9});
+}
+function onCountryClick(name){
+ if(!picker.classList.contains('hidden')){pickPending(name,false);return}
+ choose(name);
+}
+function openPicker(){pending=player;pickSearch.value='';picker.classList.remove('hidden','mini');pickMin.textContent='Map ▾';renderPickList();
+ if(player){pickPending(player,false)}else{pickGo.disabled=true;pickGo.textContent='Select a country'}
+ setTimeout(()=>pickSearch.focus(),50)}
+const pickMin=document.getElementById('pickMin');
+pickMin.onclick=()=>{const m=picker.classList.toggle('mini');pickMin.textContent=m?'List ▴':'Map ▾'};
+pickSearch.oninput=renderPickList;
+pickGo.onclick=()=>{
+ if(!pending)return;
+ const old=player;player=pending;
+ try{localStorage.setItem('worldsim.player',player)}catch(e){}
+ if(old&&countryLayers[old])geoLayer.resetStyle(countryLayers[old]);
+ geoLayer.resetStyle(countryLayers[player]);selLayer=null;
+ picker.classList.add('hidden');
+ choose(player);markPlayerLabel();
+ map.flyToBounds(countryLayers[player].getBounds(),{maxZoom:5,padding:[80,80],duration:1.2});
+ addStory('You are now the leader of '+player+'. The world is watching your first move.');
+ document.getElementById('chatFeed').innerHTML='<div class="bubble"><small>'+document.getElementById('date').textContent+'</small>Welcome, Mr. President of '+esc(player)+'. Our intelligence reports major developments around the world. What course of action should our government take?</div>';
+ toast('You are playing as '+player);
+};
+function afterLoad(){
+ let saved=null;try{saved=localStorage.getItem('worldsim.player')}catch(e){}
+ if(saved&&countryLayers[saved]){player=saved;geoLayer.resetStyle(countryLayers[saved]);choose(saved);markPlayerLabel();map.fitBounds(countryLayers[saved].getBounds(),{maxZoom:5,padding:[80,80]})}
+ else openPicker();
+}
+loadCountries();
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+
+/* ---- draggable panels: drag any panel by its header; position is remembered ---- */
+(function(){
+ let z=700;
+ const panels=[...document.querySelectorAll('.panel')];
+ const key=el=>'worldsim.pos.'+(el.classList.contains('chat')?'chat':el.classList.contains('story')?'story':'country');
+ function clamp(el,x,y){const w=el.offsetWidth,h=el.offsetHeight;
+  return[Math.min(Math.max(x,-w+80),innerWidth-80),Math.min(Math.max(y,0),innerHeight-40)]}
+ function place(el,x,y){const r=el.getBoundingClientRect();
+  el.style.width=r.width+'px';el.style.height=r.height+'px';
+  el.style.right='auto';el.style.bottom='auto';
+  [x,y]=clamp(el,x,y);el.style.left=x+'px';el.style.top=y+'px'}
+ panels.forEach(el=>{
+  const head=el.querySelector('.panel-head,.chat-title');if(!head)return;
+  try{const v=JSON.parse(localStorage.getItem(key(el))||'null');if(v&&innerWidth>900)place(el,v[0],v[1])}catch(e){}
+  head.addEventListener('pointerdown',e=>{
+   if(e.button||e.target.closest('button,input'))return;
+   const r=el.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;
+   place(el,r.left,r.top);el.style.zIndex=++z;el.classList.add('dragging');
+   head.setPointerCapture(e.pointerId);
+   const move=ev=>{const[x,y]=clamp(el,ev.clientX-ox,ev.clientY-oy);el.style.left=x+'px';el.style.top=y+'px'};
+   const up=()=>{head.removeEventListener('pointermove',move);head.removeEventListener('pointerup',up);head.removeEventListener('pointercancel',up);
+    el.classList.remove('dragging');
+    try{localStorage.setItem(key(el),JSON.stringify([parseFloat(el.style.left),parseFloat(el.style.top)]))}catch(e){}};
+   head.addEventListener('pointermove',move);head.addEventListener('pointerup',up);head.addEventListener('pointercancel',up);
+   e.preventDefault();
+  });
+  el.addEventListener('pointerdown',()=>{el.style.zIndex=++z},true);
+ });
+ // double-click a header to snap that panel back to its original spot
+ panels.forEach(el=>{const h=el.querySelector('.panel-head,.chat-title');if(h)h.addEventListener('dblclick',e=>{if(e.target.closest('button,input'))return;
+  ['left','top','right','bottom','width','height','zIndex'].forEach(k=>el.style[k]='');try{localStorage.removeItem(key(el))}catch(e){}})});
+ addEventListener('resize',()=>panels.forEach(el=>{if(el.style.left){const[x,y]=clamp(el,parseFloat(el.style.left),parseFloat(el.style.top));el.style.left=x+'px';el.style.top=y+'px'}}));
+})();
+</script>
+</body></html>
